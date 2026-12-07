@@ -281,7 +281,6 @@ function drawResults(
 
 export function useMediaPipeConducting({
   targetBpm = 96,
-  dominantHand = "right",
 } = {}) {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
@@ -297,9 +296,6 @@ export function useMediaPipeConducting({
 
   const targetBpmRef =
     useRef(targetBpm);
-
-  const dominantHandRef =
-    useRef(dominantHand);
 
   const quadrantCandidateRef =
     useRef({ id: null, since: 0 });
@@ -347,10 +343,8 @@ export function useMediaPipeConducting({
   }, [targetBpm]);
 
   useEffect(() => {
-    dominantHandRef.current = dominantHand;
-    beatTrackerRef.current = new BeatTracker({ dominantHand });
-    tempoEstimatorRef.current.reset();
-  }, [dominantHand]);
+    beatTrackerRef.current = new BeatTracker({ dominantHand: "left" });
+  }, []);
 
   const reset = useCallback(() => {
     beatTrackerRef.current.reset();
@@ -386,9 +380,7 @@ export function useMediaPipeConducting({
       const timestamp =
         performance.now();
 
-      const selectedLandmarks = dominantHandRef.current === "left"
-        ? results.leftHandLandmarks
-        : results.rightHandLandmarks;
+      const selectedLandmarks = results.rightHandLandmarks;
       const indexTip = selectedLandmarks?.[8];
       const displayPointer = indexTip && Number.isFinite(indexTip.x) && Number.isFinite(indexTip.y)
         ? { x: 1 - indexTip.x, y: indexTip.y }
@@ -429,9 +421,7 @@ export function useMediaPipeConducting({
       const dynamics =
         dynamicsEstimatorRef.current
           .estimate({
-            motion: dominantHandRef.current === "left"
-              ? motion.leftMotion
-              : motion.rightMotion,
+            motion: motion.leftMotion,
           });
 
       const feedback =
