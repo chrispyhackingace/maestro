@@ -65,3 +65,335 @@
 .coach-shell .track-level span {
   color: #e1ecbb;
 }
+
+/* A quieter, more personal studio finish. */
+.coach-shell {
+  --ink: #f1ede3;
+  --muted: #aaa699;
+  --panel: rgba(31, 30, 26, 0.96);
+  --line: rgba(241, 237, 227, 0.12);
+  --lime: #d3b579;
+  --amber: #c96f50;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(211, 181, 121, 0.05), transparent 32%),
+    #151612;
+  font-family: "Nunito Sans", "Segoe UI", sans-serif;
+}
+
+.coach-shell .quadrant {
+  background: #24251f;
+}
+
+.coach-shell .quadrant:nth-child(2) {
+  background: #202521;
+}
+
+.coach-shell .quadrant:nth-child(3) {
+  background: #28251f;
+}
+
+.coach-shell .quadrant:nth-child(4) {
+  background: #25231f;
+}
+
+.coach-shell .quadrant img {
+  filter: grayscale(0.65) sepia(0.16) contrast(1.04) brightness(0.48);
+}
+
+.coach-shell .quadrant-shade {
+  background:
+    linear-gradient(180deg, rgba(20, 19, 16, 0.12), rgba(18, 18, 15, 0.68)),
+    radial-gradient(circle at 50% 55%, transparent 20%, rgba(10, 10, 8, 0.24) 100%);
+}
+
+.coach-shell .quadrant.is-active {
+  box-shadow: inset 0 0 0 2px rgba(211, 181, 121, 0.9), inset 0 0 70px rgba(211, 181, 121, 0.12);
+}
+
+.coach-shell .quadrant.is-active img {
+  filter: grayscale(0.12) sepia(0.08) brightness(0.72);
+}
+
+.coach-shell .crosshair {
+  opacity: 0.34;
+  background: rgba(241, 237, 227, 0.16);
+}
+
+.coach-shell .cue-pointer {
+  border-color: #d3b579;
+  box-shadow: 0 0 18px rgba(211, 181, 121, 0.36);
+}
+
+.coach-shell .cue-pointer:before,
+.coach-shell .cue-pointer:after,
+.coach-shell .cue-pointer span {
+  background: #d3b579;
+}
+
+.coach-shell .brand {
+  top: 22px;
+  left: 24px;
+  display: grid;
+  grid-template-columns: auto;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.5);
+}
+
+.coach-shell .brand strong {
+  font: italic 500 34px/1 "Fraunces", Georgia, "Times New Roman", serif;
+  letter-spacing: -0.02em;
+}
+
+.coach-shell .brand small {
+  margin-left: 2px;
+  color: rgba(241, 237, 227, 0.7);
+  font: 600 9px/1.4 "Trebuchet MS", "Segoe UI", sans-serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.coach-shell .top-actions {
+  top: 22px;
+  right: 24px;
+}
+
+.coach-shell .top-actions button,
+.coach-shell .camera-toolbar button {
+  min-height: 38px;
+  border-radius: 999px;
+  border-color: rgba(241, 237, 227, 0.18);
+  background: rgba(25, 25, 21, 0.82);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  font-size: 12px;
+}
+
+.coach-shell .floating-window {
+  border: 1px solid rgba(241, 237, 227, 0.16);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.38);
+  background-image: none;
+  resize: none;
+}
+
+.coach-shell .window-titlebar {
+  height: 42px;
+  border-bottom-color: rgba(241, 237, 227, 0.1);
+  background: rgba(255, 255, 255, 0.025);
+  color: #cdc9bc;
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.coach-shell .window-icon {
+  display: inline-grid;
+  width: 18px;
+  height: 18px;
+  margin-right: 8px;
+  place-items: center;
+  border: 1px solid rgba(211, 181, 121, 0.7);
+  border-radius: 50%;
+  color: #d3b579;
+  font-size: 9px;
+}
+
+.coach-shell .window-content {
+  padding: 14px;
+}
+
+.coach-shell .camera-window {
+  width: 392px;
+  height: 324px;
+  border-radius: 12px;
+}
+
+.coach-shell .camera-view {
+  border-radius: 7px;
+  background:
+    radial-gradient(circle at center, rgba(211, 181, 121, 0.08), transparent 42%),
+    #11120f;
+}
+
+.coach-shell .camera-placeholder {
+  color: #858479;
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+}
+
+.coach-shell .camera-toolbar {
+  padding-top: 11px;
+}
+
+.coach-shell .camera-toolbar .primary-button,
+.coach-shell .orchestra-controls button.is-playing {
+  border-color: #d3b579;
+  background: #d3b579;
+  color: #25231d;
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+}
+
+.coach-shell .workspace-window {
+  width: 416px;
+  height: min(650px, calc(100vh - 126px));
+  border-radius: 12px;
+}
+
+.coach-shell .active-readout {
+  border: 0;
+  border-left: 2px solid #d3b579;
+  border-radius: 4px;
+  background: linear-gradient(90deg, rgba(211, 181, 121, 0.1), rgba(211, 181, 121, 0.025));
+}
+
+.coach-shell .active-readout span,
+.coach-shell .feedback > span,
+.coach-shell .upload-heading > span {
+  color: #bda675;
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  font-size: 8px;
+  letter-spacing: 0.16em;
+}
+
+.coach-shell .active-readout strong {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 27px;
+  font-weight: 500;
+  text-transform: none;
+}
+
+.coach-shell .metrics-grid {
+  gap: 0;
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  background: var(--line);
+}
+
+.coach-shell .metric {
+  background: rgba(255, 255, 255, 0.018);
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.coach-shell .metric span {
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  letter-spacing: 0.09em;
+}
+
+.coach-shell .metric strong {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 500;
+}
+
+.coach-shell .metric-accent {
+  color: #d3b579;
+}
+
+.coach-shell .feedback {
+  border-left: 2px solid #d3b579;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.025);
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+}
+
+.coach-shell .feedback strong {
+  font-size: 13px;
+}
+
+.coach-shell .track-level {
+  width: min(210px, calc(100% - 32px));
+  border: 0;
+  border-left: 2px solid rgba(211, 181, 121, 0.85);
+  border-radius: 3px;
+  background: rgba(18, 18, 15, 0.78);
+  backdrop-filter: blur(10px);
+}
+
+.coach-shell .track-level strong,
+.coach-shell .track-level span {
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+}
+
+.coach-shell .track-level span,
+.coach-shell .track-level b,
+.coach-shell .cue-pill {
+  color: #25231d;
+  background: #d3b579;
+}
+
+.coach-shell .track-level i {
+  background: rgba(241, 237, 227, 0.14);
+}
+
+.coach-shell .cue-pill,
+.coach-shell .disabled-pill {
+  border: 0;
+  border-radius: 999px;
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  font-size: 8px;
+  letter-spacing: 0.12em;
+}
+
+.coach-shell .section-media,
+.coach-shell .uploads label,
+.coach-shell .transport,
+.coach-shell .background-volume {
+  border-color: rgba(241, 237, 227, 0.09) !important;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.025) !important;
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+}
+
+.coach-shell .section-toggle {
+  border-radius: 999px;
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+}
+
+.coach-shell input[type="range"] {
+  accent-color: #d3b579;
+}
+
+.coach-shell .settings-window {
+  border-radius: 12px;
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+}
+
+@media (max-width: 800px) {
+  .coach-shell .brand {
+    top: 16px;
+    left: 14px;
+  }
+
+  .coach-shell .brand strong {
+    font-size: 28px;
+  }
+
+  .coach-shell .brand small {
+    display: none;
+  }
+
+  .coach-shell .top-actions {
+    top: 14px;
+    right: 10px;
+  }
+
+  .coach-shell .camera-window {
+    left: 8px !important;
+    top: 78px !important;
+    width: calc(100vw - 16px);
+  }
+
+  .coach-shell .workspace-window {
+    left: 8px !important;
+    top: 350px !important;
+    width: calc(100vw - 16px);
+  }
+}

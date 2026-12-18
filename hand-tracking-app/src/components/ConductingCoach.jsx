@@ -177,10 +177,10 @@ export default function ConductingCoach() {
         ))}
         <div className="crosshair crosshair-v" /><div className="crosshair crosshair-h" />
         {pointer && <div className="cue-pointer" style={{ left: `${pointer.x * 100}%`, top: `${pointer.y * 100}%` }}><span /></div>}
-        <h1 className="brand"><strong>Maestro</strong></h1>
+        <h1 className="brand"><strong>Maestro</strong><small>Conductor’s practice room</small></h1>
         <div className="top-actions">
           {!workspaceOpen && <button type="button" onClick={() => setWorkspaceOpen(true)}>Open workspace</button>}
-          <button type="button" onClick={() => setSettingsOpen((open) => !open)}>⚙ Settings</button>
+          <button type="button" onClick={() => setSettingsOpen((open) => !open)}>Settings</button>
         </div>
       </div>
 
