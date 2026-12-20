@@ -564,6 +564,8 @@ All features are in body units, using tape-measured segment lengths and shoulder
 
 ## 12. Software
 
+*The detailed build plan for Student B's half (camera pipeline, `src/core`, logger, replay, beat fusion, features, statistics for RQ1 and RQ3, the beginner app, and deploy readiness) is in [docs/software/](docs/software/README.md). It proposes some changes to this section; they are listed there in §11 and are not applied here yet.*
+
 **Where code lives:**
 - Anything that runs live (beat detection, beat fusion, the app's features) is written once in plain JavaScript under `src/core`, with no React or DOM.
 - A Node script replays recorded sessions through the same code, so what you test is what you ship.
