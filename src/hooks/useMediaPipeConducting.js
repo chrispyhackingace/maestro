@@ -31,6 +31,7 @@ const INITIAL_ANALYSIS = {
   dynamicIntensity: 0,
   dynamicLabel: "pp",
   beatDetected: false,
+  beatTime: null,
   beatConfidence: 0,
   feedback:
     "Start the camera and show a clear conducting pattern.",
@@ -443,6 +444,7 @@ export function useMediaPipeConducting({
       frameCountRef.current += 1;
 
       const nextAnalysis = {
+        beatTime: motion.beatDetected ? timestamp : null,
         bpm: tempo.bpm,
         consistency:
           tempo.consistency,

@@ -77,16 +77,15 @@ export class TempoEstimator {
     const previous =
       this.beats.at(-1);
 
-    if (previous) {
+    if (previous !== undefined) {
       const interval =
         time - previous;
 
-      if (
-        interval <
-          this.minIntervalMs ||
-        interval >
-          this.maxIntervalMs
-      ) {
+      if (interval < this.minIntervalMs) {
+        return this.getTempo();
+      }
+      if (interval > this.maxIntervalMs) {
+        this.beats = [time];
         return this.getTempo();
       }
     }

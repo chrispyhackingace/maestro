@@ -1,253 +1,264 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Rehearsal from "./Rehearsal";
 import { useMediaPipeConducting } from "../hooks/useMediaPipeConducting";
+import { useOrchestra, tempoRate } from "../hooks/useOrchestra";
+import { useWristSensor } from "../hooks/useWristSensor";
+import Podium, { matchPoint, useStableCue } from "./Podium";
 import "./ConductingCoach.css";
 
-const SECTION_NAMES = ["Strings", "Woodwinds", "Brass", "Percussion"];
-
-function useSectionMedia() {
-  const [sections, setSections] = useState(() =>
-    SECTION_NAMES.map((name, index) => ({
-      id: index + 1,
-      name,
-      enabled: true,
-      imageUrl: `/section-images/${name.toLowerCase()}.svg`,
-      audioUrl: null,
-      audioName: "",
-    })),
-  );
-  const urlsRef = useRef([]);
-
-  const chooseAudio = useCallback((id, file) => {
-    if (!file || !file.type.startsWith("audio/")) return;
-    const audioUrl = URL.createObjectURL(file);
-    setSections((current) => current.map((section) => {
-      if (section.id !== id) return section;
-      if (section.audioUrl) URL.revokeObjectURL(section.audioUrl);
-      return { ...section, audioUrl, audioName: file.name };
-    }));
-  }, []);
-
-  useEffect(() => {
-    urlsRef.current = sections.map((section) => section.audioUrl).filter(Boolean);
-  }, [sections]);
-
-  useEffect(() => () => urlsRef.current.forEach((url) => URL.revokeObjectURL(url)), []);
-  const toggleSection = useCallback((id) => {
-    setSections((current) => current.map((section) =>
-      section.id === id ? { ...section, enabled: !section.enabled } : section,
-    ));
-  }, []);
-
-  return { sections, chooseAudio, toggleSection };
-}
-
-function FloatingWindow({ title, icon, children, initial, className = "", onClose }) {
-  const [position, setPosition] = useState(initial);
-  const dragRef = useRef(null);
-
-  const beginDrag = (event) => {
-    if (event.target.closest("button, input, label")) return;
-    dragRef.current = { x: event.clientX, y: event.clientY, left: position.x, top: position.y };
-    event.currentTarget.setPointerCapture(event.pointerId);
-  };
-  const moveDrag = (event) => {
-    if (!dragRef.current) return;
-    const width = event.currentTarget.parentElement?.offsetWidth || 300;
-    const height = event.currentTarget.parentElement?.offsetHeight || 200;
-    setPosition({
-      x: Math.max(8, Math.min(window.innerWidth - width - 8, dragRef.current.left + event.clientX - dragRef.current.x)),
-      y: Math.max(8, Math.min(window.innerHeight - height - 8, dragRef.current.top + event.clientY - dragRef.current.y)),
-    });
-  };
-
-  return (
-    <section className={`floating-window ${className}`} style={{ left: position.x, top: position.y }}>
-      <header className="window-titlebar" onPointerDown={beginDrag} onPointerMove={moveDrag} onPointerUp={() => { dragRef.current = null; }}>
-        <span><span className="window-icon">{icon}</span>{title}</span>
-        {onClose && <button type="button" className="window-close" onClick={onClose} aria-label={`Close ${title}`}>×</button>}
-      </header>
-      <div className="window-content">{children}</div>
-    </section>
-  );
-}
-
-function Metric({ label, value, accent }) {
-  return <div className="metric"><span>{label}</span><strong className={accent ? "metric-accent" : ""}>{value}</strong></div>;
-}
-
-function formatTime(seconds) {
-  if (!Number.isFinite(seconds)) return "0:00";
-  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
-}
+const names = ["Strings", "Woodwinds", "Brass", "Percussion"];
+const initialLevels = volume => Object.fromEntries(names.map((_, i) => [i + 1, volume]));
+const formatTime = time => Math.floor(time / 60) + ":" + String(Math.floor(time % 60)).padStart(2, "0");
 
 export default function ConductingCoach() {
-  const [targetBpm, setTargetBpm] = useState(96);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [workspaceOpen, setWorkspaceOpen] = useState(true);
+  const [mode, setMode] = useState("Virtual");
+  const [liveTarget, setLiveTarget] = useState(96);
+  const [liveRunning, setLiveRunning] = useState(false);
+  const [liveSession, setLiveSession] = useState({ beats: 0, tempoSum: 0, tempoCount: 0 });
+  const lastLiveBeat = useRef(null);
   const [theme, setTheme] = useState("dark");
-  const { sections, chooseAudio, toggleSection } = useSectionMedia();
-  const [orchestraPlaying, setOrchestraPlaying] = useState(false);
-  const orchestraPlayingRef = useRef(false);
-  const [audioError, setAudioError] = useState("");
-  const [backgroundVolume, setBackgroundVolume] = useState(0.3);
-  const [playhead, setPlayhead] = useState(0);
+  const [trialSource, setSource] = useState("sensor");
+  const source = mode === "Research" ? trialSource : "sensor";
+  const [pending, setPending] = useState(false);
+  const [photo, setPhoto] = useState(null);
+  const [marks, setMarks] = useState({});
+  const [events, setEvents] = useState([]);
+  const startTime = useRef(0);
+  const [cues, setCues] = useState([]);
   const [duration, setDuration] = useState(0);
-  const audioRefs = useRef({});
-  const { videoRef, canvasRef, status, error, analysis, pointer, hoveredQuadrant, activeQuadrant, start, stop, reset } =
-    useMediaPipeConducting({ targetBpm });
+  const [sessionTarget, setSessionTarget] = useState(96);
+  useEffect(() => () => { if (photo) URL.revokeObjectURL(photo); }, [photo]);
+  const [originalBpm, setOriginalBpm] = useState(96);
+  const [followTempo, setFollowTempo] = useState(true);
+  const [background, setBackground] = useState(0.3);
+  const [levels, setLevels] = useState(() => initialLevels(0.3));
+  const [rate, setRate] = useState(1);
+  const [manualCue, setManualCue] = useState(null);
+  const [recording, setRecording] = useState(false);
+  const [rows, setRows] = useState([]);
+  const [sections, setSections] = useState(() => names.map((name, index) => ({
+    id: index + 1, name, enabled: true, audioUrl: null, audioName: ""
+  })));
+  const urls = useRef({});
+  const camera = useMediaPipeConducting({ targetBpm: mode === "Live" ? liveTarget : originalBpm });
+  const wrist = useWristSensor();
+  const sensorMode = source === "sensor";
+  const motion = sensorMode ? wrist.data : camera.analysis;
+  const tracking = sensorMode ? wrist.status.startsWith("Connected") && wrist.data.sample !== null : camera.status === "running" && camera.analysis.leftHandDetected;
+  const pointer = camera.status === "running" ? camera.pointer : null;
+  const mapped = useStableCue(mode === "Live" && photo ? matchPoint(pointer, marks, sections) : null);
+  const cue = mode === "Live" && photo ? mapped : pointer ? camera.activeQuadrant : mode === "Virtual" ? manualCue : null;
+  const ready = !pending && tracking && camera.status === "running" && sections.some(s => s.enabled) &&
+    (!photo || sections.every(s => !s.enabled || marks[s.id]?.aim));
+  const selected = sections.find(section => section.id === cue && section.enabled);
+  useEffect(() => {
+    if (!liveRunning) return;
+    const time = Math.round(performance.now() - startTime.current);
+    const name = selected?.name || "";
+    setCues(old => [...old, { time, name }]);
+  }, [liveRunning, selected?.name]);
+  const mixer = useOrchestra(sections, levels, rate);
+  const lastLoggedBeat = useRef(null);
+  const [beatFlash, setBeatFlash] = useState(false);
+  const beatTimer = useRef(null);
 
-  const running = status === "running";
-  const starting = status === "starting";
-  const pointedSection = sections[activeQuadrant - 1];
-  const activeSection = pointedSection?.enabled ? pointedSection : null;
-  const trackVolume = useCallback((section) => !section.enabled ? 0 : activeSection?.id === section.id
-    ? Math.min(1, backgroundVolume + analysis.dynamicIntensity * (1 - backgroundVolume))
-    : backgroundVolume, [activeSection?.id, analysis.dynamicIntensity, backgroundVolume]);
+  useEffect(() => () => Object.values(urls.current).forEach(url => URL.revokeObjectURL(url)), []);
+
+  useEffect(() => () => clearTimeout(beatTimer.current), []);
+  useEffect(() => {
+    if (motion.beatTime == null || !tracking) return;
+    clearTimeout(beatTimer.current);
+    setBeatFlash(true);
+    beatTimer.current = setTimeout(() => setBeatFlash(false), 180);
+  }, [motion.beatTime, tracking]);
 
   useEffect(() => {
-    sections.forEach((section) => {
-      const audio = audioRefs.current[section.id];
-      if (!audio) return;
-      audio.muted = !section.enabled;
-      audio.volume = trackVolume(section);
-      if (orchestraPlayingRef.current && audio.paused) {
-        audio.play().catch(() => setAudioError("Press Play orchestra again to allow browser audio playback."));
-      }
-    });
-  }, [orchestraPlaying, sections, trackVolume]);
+    if (mode !== "Virtual") return;
+    if (!followTempo) { setRate(1); return; }
+    if (tracking && motion.bpm > 0) {
+      setRate(previous => previous + (tempoRate(motion.bpm, originalBpm) - previous) * 0.25);
+    }
+  }, [motion.bpm, motion.beatTime, tracking, originalBpm, followTempo, mode]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      const tracks = Object.values(audioRefs.current).filter(Boolean);
-      const lead = tracks.find((audio) => Number.isFinite(audio.duration) && audio.duration > 0);
-      if (!lead) return;
-      setPlayhead(lead.currentTime);
-      setDuration(Math.max(...tracks.map((audio) => Number.isFinite(audio.duration) ? audio.duration : 0)));
-    }, 150);
-    return () => window.clearInterval(timer);
-  }, []);
+    if (mode !== "Virtual" || !selected || !tracking || motion.dynamicIntensity < 0.06) return;
+    const target = background + (1 - background) * motion.dynamicIntensity;
+    setLevels(previous => ({ ...previous, [selected.id]: previous[selected.id] + (target - previous[selected.id]) * 0.35 }));
+  }, [selected, tracking, motion.dynamicIntensity, background, mode]);
 
-  const seekOrchestra = (nextTime) => {
-    Object.values(audioRefs.current).filter(Boolean).forEach((audio) => {
-      if (Number.isFinite(audio.duration) && audio.duration > 0) {
-        audio.currentTime = Math.min(nextTime, Math.max(0, audio.duration - 0.01));
-      }
-    });
-    setPlayhead(nextTime);
+  useEffect(() => {
+    if (!liveRunning || mode !== "Live" || !tracking || motion.beatTime == null) return;
+    const key = source + ":" + motion.beatTime;
+    if (lastLiveBeat.current === key) return;
+    lastLiveBeat.current = key;
+    setEvents(previous => [...previous, { time: Math.round(motion.beatTime - startTime.current), source,
+      bpm: motion.bpm, intensity: motion.dynamicIntensity, cue: selected?.name || "", type: "detected" }]);
+    setLiveSession(previous => ({
+      beats: previous.beats + 1,
+      tempoSum: previous.tempoSum + (motion.bpm || 0),
+      tempoCount: previous.tempoCount + (motion.bpm > 0 ? 1 : 0)
+    }));
+  }, [liveRunning, mode, tracking, motion.beatTime, motion.bpm, motion.dynamicIntensity, selected?.name, source]);
+
+  useEffect(() => {
+    if (!recording || motion.beatTime == null || !tracking) return;
+    const key = source + ":" + motion.beatTime;
+    if (lastLoggedBeat.current === key) return;
+    lastLoggedBeat.current = key;
+    setRows(previous => [...previous, { time: motion.beatTime, source, bpm: motion.bpm, intensity: motion.dynamicIntensity, cue: selected?.name || "", type: "detected" }]);
+  }, [recording, motion.beatTime, motion.bpm, motion.dynamicIntensity, source, selected?.name, tracking]);
+
+  function chooseAudio(section, file) {
+    if (!file) return;
+    mixer.pause();
+    const url = URL.createObjectURL(file);
+    if (urls.current[section.id]) URL.revokeObjectURL(urls.current[section.id]);
+    urls.current[section.id] = url;
+    setSections(previous => previous.map(item => item.id === section.id ? { ...item, audioUrl: url, audioName: file.name } : item));
+    mixer.seek(0);
+  }
+
+  function exportCsv(data = rows, filename = "maestro-trial.csv") {
+    const csv = ["time_ms,source,bpm,intensity,section,event", ...data.map(row => [row.time, row.source, row.bpm, row.intensity, row.cue, row.type].join(","))].join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  const loaded = sections.filter(section => section.audioUrl).length;
+  const resetMix = value => { setBackground(value); setLevels(initialLevels(value)); };
+  const changeMode = view => {
+    if (view === mode) return;
+    if (view !== "Virtual") mixer.pause();
+    if (liveRunning) toggleLiveSession();
+    setRecording(false);
+    setMode(view);
   };
-
-  const toggleOrchestra = async () => {
-    const tracks = Object.values(audioRefs.current).filter(Boolean);
-    if (!tracks.length) {
-      setAudioError("Upload at least one section audio track first.");
+  const liveBpm = tracking && motion.bpm > 0 ? Math.round(motion.bpm) : null;
+  const deviation = liveBpm === null ? null : liveBpm - liveTarget;
+  function toggleLiveSession() {
+    if (liveRunning) {
+      setDuration(Math.round(performance.now()-startTime.current));
+      setLiveRunning(false);
       return;
     }
-    setAudioError("");
-    if (orchestraPlayingRef.current) {
-      orchestraPlayingRef.current = false;
-      tracks.forEach((audio) => audio.pause());
-      setOrchestraPlaying(false);
-      return;
-    }
-    const results = await Promise.allSettled(tracks.map((audio) => audio.play()));
-    if (results.some((result) => result.status === "rejected")) {
-      orchestraPlayingRef.current = false;
-      setAudioError("The browser blocked playback. Press Play orchestra again.");
-    } else {
-      orchestraPlayingRef.current = true;
-      setOrchestraPlaying(true);
-    }
-  };
-
+    setSessionTarget(liveTarget);
+    setCues([]);
+    wrist.reset();
+    startTime.current = performance.now();
+    setEvents([]);
+    lastLiveBeat.current = motion.beatTime == null ? null : source + ":" + motion.beatTime;
+    setLiveSession({ beats: 0, tempoSum: 0, tempoCount: 0 });
+    setLiveRunning(true);
+  }
   return (
-    <main className={`coach-shell theme-${theme}`}>
-      <div className="quadrant-stage" aria-label="Orchestra section cueing area">
-        {sections.map((section) => (
-          <div key={section.id} className={`quadrant quadrant-${section.id} ${activeSection?.id === section.id ? "is-active" : ""} ${hoveredQuadrant === section.id ? "is-hovered" : ""} ${!section.enabled ? "is-disabled" : ""}`}>
-            {section.imageUrl && <img src={section.imageUrl} alt="" />}
-            <div className="quadrant-shade" />
-            <div className="track-level">
-              <strong>{section.name}</strong>
-              <span>{!section.enabled ? "Off" : section.audioUrl ? `${Math.round(trackVolume(section) * 100)}%` : "No audio"}</span>
-              {section.audioUrl && <i><b style={{ width: `${trackVolume(section) * 100}%` }} /></i>}
-            </div>
-            {activeSection?.id === section.id && <div className="cue-pill">CUE ACTIVE</div>}
-            {!section.enabled && <div className="disabled-pill">SECTION OFF</div>}
+    <main className={`maestro theme-${theme}`}>
+      <header className="masthead">
+        <a className="wordmark" href="#virtual" onClick={event => { event.preventDefault(); changeMode("Virtual"); }}>Maestro</a>
+        <nav aria-label="Workspace views">
+          {["Virtual", "Live", "Setup", "Research"].map(view => <button key={view} aria-current={mode === view ? "page" : undefined} onClick={() => changeMode(view)}>{view}</button>)}
+        </nav>
+        <button className="theme-button" onClick={() => setTheme(theme === "light" ? "dark" : "light")} aria-label="Change appearance">{theme === "light" ? "Dark mode" : "Light mode"}</button>
+      </header>
+
+      <div className="workspace">
+        <section className="performance" hidden={mode !== "Virtual"}>
+          <div className="page-heading performance-heading"><div className="performance-status"><span>{loaded} / 4 tracks</span><span>{selected?.name || "No cue"}</span></div><div className="tempo-display" aria-label="Orchestra playback tempo"><span className={beatFlash ? "pulse active" : "pulse"} /> <strong>{Math.round(originalBpm * rate)}</strong><span>BPM</span></div></div>
+          <div className="orchestra-stage" aria-label="Orchestra section cueing area">
+            {sections.map(section => <button key={section.id} disabled={!section.enabled} onClick={() => setManualCue(section.id)} className={`section-tile ${selected?.id === section.id ? "selected" : ""}`}>
+              <img src={`/section-images/${section.name.toLowerCase()}.svg`} alt="" />
+              <div className="section-caption"><div><h2>{section.name}</h2><span>{!section.enabled ? "Muted" : !section.audioUrl ? "No recording" : selected?.id === section.id ? "Cued" : "In the mix"}</span></div><strong>{Math.round(levels[section.id] * 100)}<small>%</small></strong></div>
+              <div className="level-track"><span style={{ width: `${section.enabled && section.audioUrl ? levels[section.id] * 100 : 0}%` }} /></div>
+            </button>)}
+            {camera.status === "running" && camera.pointer && <span className="pointer" style={{ left: `${camera.pointer.x * 100}%`, top: `${camera.pointer.y * 100}%` }} />}
           </div>
-        ))}
-        <div className="crosshair crosshair-v" /><div className="crosshair crosshair-h" />
-        {pointer && <div className="cue-pointer" style={{ left: `${pointer.x * 100}%`, top: `${pointer.y * 100}%` }}><span /></div>}
-        <h1 className="brand"><strong>Maestro</strong><small>Conductor’s practice room</small></h1>
-        <div className="top-actions">
-          {!workspaceOpen && <button type="button" onClick={() => setWorkspaceOpen(true)}>Open workspace</button>}
-          <button type="button" onClick={() => setSettingsOpen((open) => !open)}>Settings</button>
-        </div>
+          <div className="transport-panel">
+            <button className="primary" onClick={mixer.play}>{mixer.playing || mixer.busy ? "Pause orchestra" : "Play orchestra"}</button>
+            <span>{formatTime(mixer.position)}</span>
+            <input type="range" aria-label="Music position" min="0" max={mixer.duration || 1} step=".01" value={Math.min(mixer.position, mixer.duration || 1)} disabled={!mixer.duration} onChange={event => mixer.seek(Number(event.target.value))} />
+            <span>{formatTime(mixer.duration)}</span>
+            <button onClick={() => mixer.seek(0)}>Restart</button>
+          </div>
+          {mixer.error && <p role="alert" className="error">{mixer.error}</p>}
+          {!loaded && <p className="hint">Add recordings in <button className="text-button" onClick={() => changeMode("Setup")}>Setup</button> to begin.</p>}
+        </section>
+
+        <section className="live-view" hidden={mode !== "Live"}>
+          <div className="page-heading live-heading">
+            <div><h1>Live orchestra</h1><p>Monitor your conducting during rehearsal. Musicians follow your gestures as usual.</p></div>
+            <button className="primary" disabled={!liveRunning && !ready} onClick={toggleLiveSession}>{liveRunning ? "End rehearsal" : "Start rehearsal"}</button>
+          </div>
+          <div className="live-meter">
+            <div>
+              <span className="live-label">Conducted tempo</span>
+              <div className="live-tempo"><span className={beatFlash ? "pulse active" : "pulse"} /><strong>{liveBpm ?? "—"}</strong><span>BPM</span></div>
+              <p>{deviation === null ? "Waiting for detected beats" : Math.abs(deviation) <= 3 ? "On target" : Math.abs(deviation) + " BPM " + (deviation > 0 ? "fast" : "slow")}</p>
+            </div>
+            <label className="live-target">Target BPM<input disabled={liveRunning} type="number" min="35" max="240" value={liveTarget} onChange={event => setLiveTarget(Math.max(35, Math.min(240, Number(event.target.value) || 96)))} /></label>
+            <div className="live-intensity"><span className="live-label">Gesture intensity</span><strong>{tracking ? Math.round(motion.dynamicIntensity * 100) + "%" : "—"}</strong><div className="live-intensity-track"><span style={{width: (tracking ? motion.dynamicIntensity * 100 : 0) + "%"}} /></div></div>
+          </div>
+          <div className="live-cue-heading"><h2>Section cues</h2><span>{selected ? selected.name + " cued" : "No active cue"}</span></div>
+          {!ready && <p className="hint">Start the camera, connect the left wrist IMU and calibrate each enabled section if using a photo.</p>}
+          <Podium {...{setPending, setSections, photo, setPhoto, marks, setMarks, sections, pointer, selected}} locked={liveRunning}/>
+          {!photo && <div className="live-sections" aria-label="Live orchestra section cueing area">
+            {sections.map(section => <button key={section.id} disabled={!section.enabled} className={selected?.id === section.id ? "live-section selected" : "live-section"}><span>{section.name}</span><small>{!section.enabled ? "Not present" : selected?.id === section.id ? "Selected" : "Available"}</small></button>)}
+            {camera.status === "running" && camera.pointer && <span className="pointer" style={{left: camera.pointer.x * 100 + "%", top: camera.pointer.y * 100 + "%"}} />}
+          </div>}
+          <div className="live-summary">
+            <div><span>Rehearsal</span><strong>{liveRunning ? "In progress" : liveSession.beats ? "Ended" : "Ready"}</strong></div>
+            <div><span>Detected beats</span><strong>{liveSession.beats}</strong></div>
+            <div><span>Mean detected tempo</span><strong>{liveSession.tempoCount ? Math.round(liveSession.tempoSum / liveSession.tempoCount) + " BPM" : "—"}</strong></div>
+          </div>
+          {!liveRunning && duration > 0 && <div className="settings-card">
+            <div className="button-row"><h2>Rehearsal report</h2><button onClick={() => exportCsv(events, "maestro-rehearsal.csv")}>Download beat log</button></div>
+            <Rehearsal {...{events, cues, duration}} target={sessionTarget}/>
+            <p>Detected beats by pointing target · mean wrist intensity. Starting another rehearsal replaces this report.</p>
+            {[...names, ""].map(name => {
+              const beats = events.filter(event => event.cue === name);
+              return beats.length ? <div className="form-row" key={name}><strong>{name || "No clear target"}</strong>
+                <span>{beats.length} beats · {Math.round(100 * beats.reduce((sum,b) => sum + b.intensity, 0) / beats.length)}%</span></div> : null;
+            })}
+          </div>}
+          <p className="hint">Tempo and gesture intensity describe your movement. Maestro does not measure the musicians' timing or acoustic volume.</p>
+        </section>
+
+        <section className="settings" hidden={mode !== "Setup"}>
+          <div className="page-heading"><h1>Setup</h1></div>
+          <div className="settings-card"><h2>Orchestra sections and recordings</h2><p>Enable the sections present in your orchestra. Audio is only needed for Virtual mode; use stems from the same performance with matching start points and lengths.</p>
+            {sections.map(section => <div key={section.id} className="track-row"><strong>{section.name}</strong><label className="file-picker">{section.audioName || "Choose audio"}<input type="file" accept="audio/*" aria-label={`Upload audio for ${section.name}`} onChange={event => chooseAudio(section, event.target.files?.[0])}/></label><label><input type="checkbox" checked={section.enabled} onChange={() => setSections(previous => previous.map(item => item.id === section.id ? {...item, enabled: !item.enabled} : item))}/> Enabled</label></div>)}
+            <label className="form-row">Original recording tempo (BPM)<input type="number" min="35" max="240" value={originalBpm} onChange={event => setOriginalBpm(Math.max(35, Math.min(240, Number(event.target.value) || 96)))} /></label>
+            <label className="form-row">Follow conducting tempo <input type="checkbox" checked={followTempo} onChange={event => setFollowTempo(event.target.checked)} /></label>
+            <label className="form-row">Background volume <input type="range" min="0" max="1" step=".01" value={background} onChange={event => resetMix(Number(event.target.value))}/><span>{Math.round(background * 100)}%</span></label>
+            <button onClick={() => resetMix(background)}>Reset section levels</button>
+          </div>
+          <div className="settings-card"><h2>Motion input</h2><p>Virtual and Live use the left wrist IMU for beats and intensity.</p>
+            <p>Right-hand section cues always use the camera. USB firmware must stream seven comma-separated fields at 115200 baud.</p>
+            <div className="button-row"><button onClick={wrist.connect}>Connect wrist sensor</button><button onClick={wrist.disconnect}>Disconnect</button><span role="status">{wrist.status}</span></div>
+            <label className="form-row">Gyroscope axis <select value={wrist.axis} onChange={event => wrist.setAxis(Number(event.target.value))}>{["X","Y","Z"].map((axis,i) => <option key={axis} value={i}>{axis}</option>)}</select></label>
+            <label className="form-row">Stroke direction <select value={wrist.direction} onChange={event => wrist.setDirection(Number(event.target.value))}><option value={1}>Positive then negative</option><option value={-1}>Negative then positive</option></select></label>
+            <p>Choose the axis that reverses during a downstroke and rebound. USB detection thresholds are provisional until tested on hardware.</p>
+          </div>
+        </section>
+
+        <section className="research" hidden={mode !== "Research"}>
+          <div className="page-heading"><h1>Research</h1></div>
+          <label className="form-row">Left hand <select disabled={recording} value={trialSource} onChange={e => setSource(e.target.value)}><option value="camera">Camera only</option><option value="sensor">Camera + USB wrist sensor</option></select></label>
+          <div className="settings-card"><div className="button-row"><button className="primary" onClick={() => setRecording(!recording)}>{recording ? "Stop recording" : "Record trial"}</button><button disabled={!recording} onClick={() => setRows(previous => [...previous, {time: performance.now(), source, bpm: "", intensity: "", cue: "", type: "manual_reference"}])}>Mark reference beat</button><button disabled={!rows.length || recording} onClick={() => exportCsv()}>Export CSV</button><button disabled={recording} onClick={() => setRows([])}>Clear</button></div>
+          <p>{rows.length} events · {source === "camera" ? "Camera only" : "Camera + USB sensor"} · Manual marks are approximate references.</p>
+          <div className="research-table"><table><thead><tr><th>Time (ms)</th><th>Input</th><th>Event</th><th>BPM</th><th>Intensity</th></tr></thead><tbody>{rows.slice(-20).reverse().map((row,i) => <tr key={i}><td>{Math.round(row.time)}</td><td>{row.source}</td><td>{row.type}</td><td>{row.bpm === "" ? "—" : Math.round(row.bpm)}</td><td>{row.intensity === "" ? "—" : row.intensity.toFixed(2)}</td></tr>)}</tbody></table>{!rows.length && <p>No trial data yet.</p>}</div></div>
+          <div className="settings-card"><h2>Input diagnostics</h2><dl className="diagnostics"><dt>Camera frames</dt><dd>{camera.analysis.frameCount}</dd><dt>Left hand visible</dt><dd>{camera.analysis.leftHandDetected ? "Yes" : "No"}</dd><dt>Right hand visible</dt><dd>{camera.analysis.rightHandDetected ? "Yes" : "No"}</dd><dt>Wrist samples</dt><dd>{wrist.data.count}</dd><dt>Latest IMU sample</dt><dd>{wrist.data.sample?.map(n => n.toFixed(2)).join(", ") || "—"}</dd></dl></div>
+        </section>
+
+        <aside className="sidebar">
+          <div className="camera-card"><h2>Camera</h2><div className="camera-view"><video ref={camera.videoRef} autoPlay muted playsInline/><canvas ref={camera.canvasRef}/>{camera.status !== "running" && <span className="camera-message">{camera.status === "starting" ? "Starting camera…" : "Camera is off"}</span>}</div>
+          <div className="button-row"><button onClick={camera.start} disabled={camera.status === "running" || camera.status === "starting"}>Start camera</button><button onClick={camera.stop} disabled={camera.status === "idle"}>Stop</button></div>{camera.error && <p role="alert" className="error">{camera.error}</p>}</div>
+          <div className="reading-card"><h2>Conducting</h2>{sensorMode && <p className="hint">Left wrist · {wrist.status} {!tracking && <button className="text-button" onClick={wrist.connect}>Connect IMU</button>}</p>}<dl className="readings"><div><dt>Detected tempo</dt><dd>{tracking && motion.bpm ? Math.round(motion.bpm) + " BPM" : "—"}</dd></div><div><dt>Gesture intensity</dt><dd>{tracking ? Math.round(motion.dynamicIntensity * 100) + "%" : "—"}</dd></div>{mode === "Research" && <div><dt>Playback speed</dt><dd>{rate.toFixed(2)}×</dd></div>}</dl><button onClick={() => { camera.reset(); wrist.reset(); setRate(1); resetMix(background); setManualCue(null); }}>Reset conducting</button></div>
+        </aside>
       </div>
-
-      <FloatingWindow title="Conductor Camera" icon="◉" initial={{ x: 26, y: 104 }} className="camera-window">
-        <div className="camera-view">
-          <video ref={videoRef} autoPlay muted playsInline />
-          <canvas ref={canvasRef} />
-          {!running && <div className="camera-placeholder"><span>◎</span>{starting ? "Initializing tracking…" : "Camera offline"}</div>}
-          <div className={`beat-light ${analysis.beatDetected ? "active" : ""}`} />
-          {running && <span className="live-badge">● LIVE</span>}
-        </div>
-        <div className="camera-toolbar">
-          <button className="primary-button" type="button" onClick={start} disabled={running || starting}>{starting ? "Starting…" : "Start camera"}</button>
-          <button type="button" onClick={stop} disabled={!running && !starting}>Stop</button>
-          <button type="button" onClick={reset}>Reset</button>
-        </div>
-        {error && <div className="error">{error}</div>}
-      </FloatingWindow>
-
-      {workspaceOpen && <FloatingWindow title="Conductor Workspace" icon="⌁" initial={{ x: Math.max(470, window.innerWidth - 450), y: 104 }} className="workspace-window" onClose={() => setWorkspaceOpen(false)}>
-        <div className="active-readout">
-          <span>Current cue</span>
-          <strong>{activeSection?.name ?? "No section selected"}</strong>
-          {!activeSection && <small>Point with your right index finger to cue a section.</small>}
-        </div>
-        <div className="metrics-grid">
-          <Metric label="Tempo" value={analysis.bpm ? `${Math.round(analysis.bpm)}` : "—"} accent />
-          <Metric label="Stability" value={`${Math.round(analysis.consistency * 100)}%`} />
-          <Metric label="Dynamics" value={analysis.dynamicLabel.toUpperCase()} />
-          <Metric label="Confidence" value={`${Math.round(analysis.beatConfidence * 100)}%`} />
-        </div>
-        <div className="feedback"><span>COACH FEEDBACK</span><strong>{analysis.feedback}</strong><small>{analysis.messages[1] || "Start with a clear downward stroke and rebound."}</small></div>
-        <div className="orchestra-controls">
-          <button type="button" className={orchestraPlaying ? "is-playing" : ""} onClick={toggleOrchestra}>{orchestraPlaying ? "Pause orchestra" : "Play orchestra"}</button>
-          {!sections.some((section) => section.audioUrl) && <small>Add a section track to hear the orchestra.</small>}
-        </div>
-        <label className="background-volume">
-          <span>Background volume</span>
-          <input aria-label="Background volume" type="range" min="0" max="100" step="1" value={Math.round(backgroundVolume * 100)} onChange={(event) => setBackgroundVolume(Number(event.target.value) / 100)} />
-          <strong>{Math.round(backgroundVolume * 100)}%</strong>
-        </label>
-        <div className="transport">
-          <span>{formatTime(playhead)}</span>
-          <input aria-label="Music position" type="range" min="0" max={duration || 1} step="0.05" value={Math.min(playhead, duration || 1)} onChange={(event) => seekOrchestra(Number(event.target.value))} disabled={!duration} />
-          <span>{formatTime(duration)}</span>
-        </div>
-        {audioError && <div className="error">{audioError}</div>}
-        <div className="upload-heading"><span>Section tracks</span></div>
-        <div className="uploads">
-          {sections.map((section) => <div className="section-media" key={section.id}>
-            <strong>{section.name}</strong>
-            <label className={section.audioUrl ? "has-file" : ""}>
-              <small title={section.audioName}>{section.audioName || "Add audio"}</small>
-              <input aria-label={`Upload audio for ${section.name}`} type="file" accept="audio/*" onChange={(event) => chooseAudio(section.id, event.target.files?.[0])} />
-            </label>
-            <button type="button" className={`section-toggle ${section.enabled ? "enabled" : ""}`} onClick={() => toggleSection(section.id)} aria-label={`Enable ${section.name}`} aria-pressed={section.enabled}>{section.enabled ? "On" : "Off"}</button>
-            {section.audioUrl && <audio ref={(element) => { if (element) audioRefs.current[section.id] = element; else delete audioRefs.current[section.id]; }} src={section.audioUrl} loop preload="auto" />}
-          </div>)}
-        </div>
-      </FloatingWindow>}
-
-      {settingsOpen && <FloatingWindow title="Settings" icon="⚙" initial={{ x: Math.max(320, window.innerWidth / 2 - 180), y: 140 }} className="settings-window" onClose={() => setSettingsOpen(false)}>
-        <label className="setting" htmlFor="target-tempo"><span><strong>Target tempo</strong><small>Tempo used for coaching feedback</small></span><b>{targetBpm} BPM</b></label>
-        <input id="target-tempo" className="tempo-slider" type="range" min="40" max="220" value={targetBpm} onChange={(event) => setTargetBpm(Number(event.target.value))} />
-        <div className="hand-roles"><strong>Hand roles</strong><span>Right hand: section selection</span><span>Left hand: tempo and dynamics</span></div>
-        <fieldset><legend>Appearance</legend><label><input type="radio" checked={theme === "dark"} onChange={() => setTheme("dark")} /> Dark</label><label><input type="radio" checked={theme === "light"} onChange={() => setTheme("light")} /> Light</label></fieldset>
-      </FloatingWindow>}
+      <div hidden>{sections.map(section => section.audioUrl && <audio key={section.id} ref={element => { if (element) mixer.audioRefs.current[section.id] = element; else delete mixer.audioRefs.current[section.id]; }} src={section.audioUrl} preload="auto"/>)}</div>
     </main>
   );
 }

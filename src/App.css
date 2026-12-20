@@ -1,7 +1,6 @@
 * { box-sizing: border-box; }
-html, body, #root { width:100%; height:100%; margin:0; overflow:hidden; }
-body { background:#080a0a; color:#f5f2ea; font-family:"Nunito Sans","Segoe UI",Arial,sans-serif; }
-button, input { font:inherit; }
-button { cursor:pointer; }
-button:disabled { cursor:not-allowed; opacity:.45; }
-.app { width:100%; height:100%; }
+html, body, #root { width: 100%; height: 100%; margin: 0; }
+body { overflow: hidden; background: #171a17; color: #f3efe6; font-family: "Nunito Sans", "Segoe UI", Arial, sans-serif; }
+button, input { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .45; }
