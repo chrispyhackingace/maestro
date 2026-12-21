@@ -2,7 +2,7 @@
 
 *Part 04 of the [software plan](README.md). Scope: everything from the hub's USB bytes onward on the laptop — packet contract, decoder, Web Serial reader, clock mapping, hand-IMU orientation, IMU beat detector, beat fusion, the RQ1 "systems", and their tests. Student A owns firmware, the hub, calibration jigs and joint angles.*
 
-**Working prototypes (all tests pass on Node 22):** the council's experiment folder `work-04-fusion` (session scratch space, not in the repo) — `packets.mjs`, `clockFit.mjs`, `orientation.mjs`, `imuBeatDetector.mjs`, `beatFusion.mjs`, `synthImu.mjs`, plus `test_packets.mjs`, `sim_clock.mjs`, `test_imubeat.mjs`, `test_fusion.mjs`, `test_chain.mjs`. Student B can rename them to `.js`, move them into `src/core/...` and turn the test scripts into Jest tests. Every number marked "measured" below comes from these scripts.
+**Working prototypes (all tests passed on Node 22; not kept, D38, so read the file names as the design to build):** the council's experiment folder `work-04-fusion` (session scratch space, not in the repo) — `packets.mjs`, `clockFit.mjs`, `orientation.mjs`, `imuBeatDetector.mjs`, `beatFusion.mjs`, `synthImu.mjs`, plus `test_packets.mjs`, `sim_clock.mjs`, `test_imubeat.mjs`, `test_fusion.mjs`, `test_chain.mjs`. Student B can rename them to `.js`, move them into `src/core/...` and turn the test scripts into Jest tests. Every number marked "measured" below comes from these scripts.
 
 ## 0. Decisions
 
@@ -529,14 +529,14 @@ hubStream(samples, { nodeClock:{offsetUs, ppm, rampPpm, startNearWrap}, batch:2,
 | S3.5 | Feb wk 3 | Logger integration (§1.8) with the logger owner | 3 | replaying `hub.bin` reproduces `imu.csv` |
 | S3.6 | Feb wk 4 | 10-minute hardware run with Student A (after F3) | 3 | S3 hardware row of §6 |
 | S6.1 | Feb wk 3–4 | `orientation.js` and `imuBeatDetector.js` into core; synth extension with [part 02](02-core.md) | 7 | tilt and detector rows of §6 |
-| S6.2 | Mar wk 3–4 (after C4.1 and ST8) | First real recordings (self, hand IMU + 240 fps phone, legato and marcato): saturation check; **annotate 2 trials and compute SD(IMU − reference) and SD(camera − reference)** with the council **prototype** detectors (02's camera beat v2, this part's IMU detector) on `frames.full.jsonl`. No absolute sync is needed: per trial, fit `t_det = a + b·t_ref` (with \|b − 1\| < 100 ppm) and take the residual SD, so constant offsets and clock rate drop out. | 6 | numbers delivered by **22 March**, before the OSF submission (README §7.3) |
+| S6.2 | Mar wk 3–4 (after C4.1 and ST8) | First real recordings (self, hand IMU + 240 fps phone, legato and marcato): saturation check; **annotate 2 trials and compute SD(IMU − reference) and SD(camera − reference)** with **quick first versions** of the two detectors (02's camera beat v2 and this part's IMU detector, written for this check from §4 and 02 §3, because the council prototypes aren't kept, D38) on `frames.full.jsonl`. No absolute sync is needed: per trial, fit `t_det = a + b·t_ref` (with \|b − 1\| < 100 ppm) and take the residual SD, so constant offsets and clock rate drop out. | 6 | numbers delivered by **22 March**, before the OSF submission (README §7.3) |
 | S6.3 | Mar wk 1–2 | `beatFusion.js` and the systems runner in replay | 6 | fusion rows of §6 |
 | S6.4 | Mar wk 2 | `analysis/maestro/camera_offset.py` (LED + xcorr) writing `session.json.sync` | 5 | LED bench row of §2.6; xcorr − LED stable |
 | S6.5 | Mar wk 2–3 | Pilot (2–3 people) end to end; fix; JS-vs-VQF tilt cross-check | 5 | live = replay on ≥ 2 dev sessions recorded with a `study-v1.0` build (D26); tilt cross-check passes |
 | S6.6 | Mar wk 3 | Freeze: bump `ALGORITHM_VERSIONS`; tag `prereg-v1.0`; write the pre-registration paragraphs | 2 | tag exists; OSF text drafted |
 | S6.7 | Apr | `learn_bias.py`, `tune_gate.py` (dry-run on pilot data in March); run on the 4 tuning participants once they are annotated; tag `study-v1.0` | 5 | `bias_v1.json` and θ committed before any test-set comparison |
 
-**Total ≈ 64 h**, with the prototypes reused (about 80 h without them). February (S3 + S6.1 = 32 h) is full at 8–10 h/week, and S4 (replay) also sits in February. March (S6.2–S6.6 = 24 h) leaves about 15 h for S5.
+**Total ≈ 64 h**, with the prototypes reused (about 80 h without them). *Reconciled (D38): the prototypes aren't kept, so count about 80 h.* February (S3 + S6.1 = 32 h) is full at 8–10 h/week, and S4 (replay) also sits in February. March (S6.2–S6.6 = 24 h) leaves about 15 h for S5.
 
 **What moves:**
 - S6.1 starts in February while waiting for Student A's F3 hub.

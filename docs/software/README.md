@@ -1,6 +1,6 @@
 # Maestro software plan (Student B)
 
-*Written 2026-12-20 as the detailed build plan behind [PLAN.md](../../PLAN.md) §7–§16. A council of eight specialist agents each wrote one part: camera, core, logger and replay, fusion, features, statistics, app, and build/deploy. Most of them ran small experiments in a sandbox copy of this repo. The lead merged the parts and settled the conflicts (§5, D1–D25). A red-team reviewer then attacked the merged draft. Its 3 blockers and 16 major findings are fixed in this version (D26–D37, and the rewritten calendar and capacity in §6–§7), except one that needs the students' go-ahead: keeping the prototypes (§13).*
+*Written 2026-12-20 as the detailed build plan behind [PLAN.md](../../PLAN.md) §7–§16. A council of eight specialist agents each wrote one part: camera, core, logger and replay, fusion, features, statistics, app, and build/deploy. Most of them ran small experiments in a sandbox copy of this repo. The lead merged the parts and settled the conflicts (§5, D1–D25). A red-team reviewer then attacked the merged draft. Its 3 blockers and 16 major findings are fixed in this version (D26–D37, and the rewritten calendar and capacity in §6–§7). The one left to the students, keeping the council's prototype code, was declined on 21 December (D38), and the hours include that.*
 
 **How to read it**
 - This file covers the short version, the architecture, the one contract every part uses, the decisions, the calendar, what to cut, and the freeze.
@@ -20,7 +20,7 @@
 **Conventions**
 - **Where this file and a part disagree, this file wins.** The parts were edited to match, and each edit points to the decision that caused it.
 - "I" in a part means that part's author.
-- **[tested]** means a council experiment ran it (Node 22, Chromium 158 headless, Python 3.13). Those experiments live in the session's scratch space, **not in the repo**. Their prototype code can be added on request (§13).
+- **[tested]** means a council experiment ran it (Node 22, Chromium 158 headless, Python 3.13). Those experiments lived in the session's scratch space and are **not in the repo**; the students chose not to keep the prototype code (D38, §13). Their results are written into the parts.
 - **(verify)** means it could not be confirmed and must be checked before anything depends on it.
 - Hours assume Student B, at 8–10 h a week from January.
 
@@ -53,9 +53,9 @@
    - In simulation the IMU acceleration peak sits 19–35 ms (SD) from the "lowest point" on legato strokes, against 4 ms on marcato.
    - Measure this on real data in early March, before pre-registering ([04](04-fusion.md) §8c, §10 risk R3).
 6. **The plan is bigger than one student.**
-   - The full build is about 415 h. The study path alone is about 285 h, or 265 h if Student A takes the IMU decoder and the phone sync.
-   - At 8–10 h a week, the time available before the test-set run (now in June, D34) is about 155–165 h. That is 1.6–1.7× too little.
-   - Working 12–14 h a week from February makes January–March fit, but April to mid-June stays 25–45 h short. It closes only with a helper (L4) or a smaller study (L10).
+   - The full build is about 430 h. The study path alone is about 300 h, or 280 h if Student A takes the IMU decoder and the phone sync. That includes about 16 h for rewriting the IMU and fusion code from scratch, because the prototypes aren't kept (D38).
+   - At 8–10 h a week, the time available before the test-set run (now in June, D34) is about 155–165 h. That is 1.7–1.8× too little.
+   - Working 12–14 h a week from February makes January–March fit, just. April to mid-June stays about 40–70 h short. It closes only if a helper (L4) and the smaller study (L10) both happen, and even then only at the upper end.
    - §7 gives the levers, a recommended combination, and dated triggers. **Decide by 10 January.**
 7. **The public app can be deployed safely, but nothing is linked.**
    - It is camera-only, MediaPipe is self-hosted, and a strict CSP is written.
@@ -299,6 +299,7 @@ These settle disagreements between the parts or with PLAN.md. "Raised by" names 
 | D34 | Lever L9 is taken now: the test-set run moves to June and the lesson (S7) to July | May can't hold the analysis code, the tuning and the run | lead (B3) |
 | D35 | One research component, `src/research/ResearchSession.jsx`, owned by 03 (5 + 6 h). 07 supplies the trial-runner panel and the IMU setup card inside it. | 07's "research view" and 03's step 6 were one thing under two names, counted twice | 03, 07 (M15) |
 | D36 | The tuning positions are drawn before `prereg-v1.0` and printed in the OSF text. `study/allocation.json` maps positions to P-codes as sessions happen. Replay refuses non-tuning P-codes before `study-v1.0` unless `--qc-only`. | D24 needs a split that is machine-readable and fixed before anyone is enrolled | 03, 06 (M11) |
+| D38 | The council's prototype code is **not** kept in the repo (the students' decision, 21 December). Lever L2 is declined: 04 is counted at about 80 h instead of 64; 02, 05 and 06 lose their starting code too, which isn't measured. S6.2 in March uses quick first versions of both detectors, written for it. | The students' call | students |
 | D37 | After `prereg-v1.0`, CI freezes only the recording path (`src/logger/`, `src/research/`, `src/core/schema/`, `core/runner.js`, `useHub` and the live parts of `src/capture/`). `study-v1.0` and `features-v1.0` are enforced by `frozen.sha256` in `run_test_set`. The study laptop builds from the tag in a git worktree ([08](08-deploy.md) §6). | Freezing all of `src/core` would block the April–May work, and the override label would stop meaning anything | 07, 08 (M5) |
 
 ---
@@ -312,7 +313,7 @@ PLAN.md's S0–S7 stay. Two are added (S4b, D). The order inside the spring chan
 | **S0** | Cleanup, lockfile, pins, self-hosted MediaPipe, beat-hand fix, camera-check view, CI ([08](08-deploy.md) §1, [01](01-camera.md) C0, [07](07-app.md) R0); the `src/core` scaffold and purity checks ([02](02-core.md) step 1), which the logger's schema code needs | Jan wk 1–2 | `rm -rf node_modules && npm ci && npm test && npm run build` passes; the app tracks with jsdelivr blocked; raising the right hand lights "Beat hand (right) visible"; the camera-check view shows measured fps and `inferMs` on the study laptop |
 | **S2** (before S1) | rVFC frame loop, camera source, pose runner, recorder ([01](01-camera.md) C1.2, C2.1–C2.4, C2.7); logger, session format, minimal loader ([03](03-logger-replay.md) steps 1–10); `ResearchSession.jsx` with the trial runner and metronome ([03](03-logger-replay.md) step 6, [07](07-app.md) R7, D35) | Jan wk 2 – Feb wk 4 | A 10-minute real session: every camera frame is processed or counted, and present in `video.webm`; killing the tab loses ≤ 1 s; Python loads it; the trial order is reproducible from the code |
 | **S3** | Hub protocol v1, `useHub`, Web Serial worker, raw-byte logging ([04](04-fusion.md) J1, S3.4–S3.6); the decoder, `imuStream` and hub simulator go to Student A under L1 (S3.1–S3.3) | Jan wk 2 (protocol); Feb – Mar wk 1 | 10-minute hardware run: < 0.1% sample gaps per sensor, 0 CRC errors, `usbDropped` = 0, replug recovers in < 3 s, `hub.bin` rebuilds `imu.csv` bit-exactly |
-| **Pilot + pre-registration** | Reprocess page ([01](01-camera.md) C4.1); annotation helper ([06](06-statistics.md) ST8); **beat-point check with the prototypes on `frames.full` ([04](04-fusion.md) S6.2), numbers by 22 March**; power appendix (ST4); pilot end to end (ST9); tuning positions drawn (D36); OSF text (ST10). With L3's spare hours: the `analysis/` package on synthetic data (ST1–ST3). Student A (L1): phone check and LED clock fit (ST5–ST6). | Mar | Pilot on 2–3 people recorded end to end; annotation within-1-frame agreement ≥ 90%; S6.2 numbers in hand; **`prereg-v1.0` tagged and OSF submitted before session 1** |
+| **Pilot + pre-registration** | Reprocess page ([01](01-camera.md) C4.1); annotation helper ([06](06-statistics.md) ST8); **beat-point check on `frames.full` with quick first versions of both detectors ([04](04-fusion.md) S6.2, D38), numbers by 22 March**; power appendix (ST4); pilot end to end (ST9); tuning positions drawn (D36); OSF text (ST10). With L3's spare hours: the `analysis/` package on synthetic data (ST1–ST3). Student A (L1): phone check and LED clock fit (ST5–ST6). | Mar | Pilot on 2–3 people recorded end to end; annotation within-1-frame agreement ≥ 90%; S6.2 numbers in hand; **`prereg-v1.0` tagged and OSF submitted before session 1** |
 | **Sessions** | 16 participants, about 4 a week, both students; the tuning participants are annotated first (ST12) | Apr | Every session passes the QC checks (`qc.csv`, logger round-trip); the 4 tuning participants are annotated by 30 April |
 | **S1** | `src/core` port: synth, camera beat v2, pipeline, body frame ([02](02-core.md) steps 2–6, 9–11; [01](01-camera.md) C1.1) | late Apr – May wk 1 | [02](02-core.md) Tier 1 and Tier 2 tests pass; old-vs-v2 table reproduced within ±1 ms; two runs bit-identical |
 | **S4** | Replay CLI, `--profile study`, `mergeInputs`, outputs ([03](03-logger-replay.md) steps 11–15, D27); `alignRecording` and the checks ([01](01-camera.md) C4.2–C4.3) | May wk 1–2 | Two replays byte-identical; reprocessed frame count = `ffprobe` count; live = `--clock live` replay within 0.001 ms on ≥ 2 dev sessions recorded with the candidate `study-v1.0` build (D26) |
@@ -324,7 +325,7 @@ PLAN.md's S0–S7 stay. Two are added (S4b, D). The order inside the spring chan
 | **S7** | The "4/4 at 80 BPM" lesson, score, one tip, norms ([07](07-app.md) §5–§6, [05](05-features.md) F10) | Jul (D34) | 4 of 5 beginners who aren't the developers reach the results screen within 5 minutes and can say the tip back |
 | **D** | Deploy readiness: privacy page, credits, icons, CSP job; optionally Vite ([08](08-deploy.md) §3, §7) | Jul | `check:public` green; 0 CSP violations in CI; `docs/DEPLOY.md` written. **Domain day is a separate step, with the adult owner.** |
 
-**30 January demo.** It uses the S0 app (right hand fixed) plus the camera-check view and, if ready, a first recorded session. The old-vs-v2 timing table can come from the council prototypes if L2 is taken (§13).
+**30 January demo.** It uses the S0 app (right hand fixed) plus the camera-check view and, if ready, a first recorded session. The old-vs-v2 timing table needs camera beat v2 ([02](02-core.md) steps 2–5), so it is in the demo only if that is pulled forward into January.
 
 **What the THINK final presentation shows.** The study results and the S0 app. The lesson is not ready until July; that is the cost of L9.
 
@@ -339,12 +340,12 @@ PLAN.md's S0–S7 stay. Two are added (S4b, D). The order inside the spring chan
 | 01 Camera | 47 | 38 | The overlay store and e2e harness (9 h) wait for July |
 | 02 Core | 27.5 | 19.5 | Tempo port, dynamics v2 and the beat-in-bar HMM are app-only and move to July |
 | 03 Logger and replay | 71 | 62 | Includes `ResearchSession.jsx` at 5 + 6 h (D35) |
-| 04 Fusion and IMU path | 64 | 62 (50 with L1) | With prototypes reused; about 80 without them |
+| 04 Fusion and IMU path | 80 | 78 (66 with L1) | Written from scratch (D38); 64 h if the prototypes had been kept |
 | 05 Features | 38 | 22 | S, steadiness and their plumbing. The pattern pair, rebound, beat plane and size are exploratory (D33) |
 | 06 Statistics | 70 | 66 (57 with L1) | Includes 8 h of annotation |
 | 07 App | 74.5 | 9 before July, 30 in July | The research panel is counted under 03 (D35); the refactor of the old monolith is cut (L5) |
 | 08 Deploy | 27 | 10 before July, 7 in July | Vite and domain day come after D |
-| **Total** | **≈ 415** after overlaps | **≈ 285 by the test-set run (≈ 265 with L1), +42 in July** | |
+| **Total** | **≈ 430** after overlaps | **≈ 300 by the test-set run (≈ 280 with L1), +42 in July** | 02, 05 and 06 also lose their prototype starting code; that isn't counted here |
 
 **Hours per month, study path with L1, against capacity**
 
@@ -352,26 +353,26 @@ PLAN.md's S0–S7 stay. Two are added (S4b, D). The order inside the spring chan
 |---|---|---|---|---|
 | Jan (minus IRB and the demo) | S0, hub protocol, camera source / frame loop / pose runner, schema | 35 | 35 | 35 |
 | Feb | Logger, `ResearchSession.jsx`, metronome, recorder, hub reader | 49 | 36 | 48–52 |
-| Mar (minus pilot sessions) | Hardware run, reprocess page, annotation helper, S6.2, power, pilot, OSF | 41 | 35 | 48–52 |
-| **Jan–Mar** | **the recording path and the pre-registration** | **125** | **106** | **131–139** |
+| Mar (minus pilot sessions) | Hardware run, reprocess page, annotation helper, S6.2 with quick detectors, power, pilot, OSF | 45 | 35 | 48–52 |
+| **Jan–Mar** | **the recording path and the pre-registration** | **129** | **106** | **131–139** |
 | Apr (about 30–40 h of B's time goes to sessions) | Tuning annotation, start of the core port | 8 | 5–10 | 18–27 |
-| May (minus exams) | Core port, replay, fusion, tuning, analysis package, clips, `study-v1.0` | 99 | 30–35 | 43–52 |
+| May (minus exams) | Core port, replay, IMU path and fusion from scratch, tuning, analysis package, clips, `study-v1.0` | 111 | 30–35 | 43–52 |
 | Jun 1–15 | Features and `features-v1.0`, the rest of the annotation, the test-set run | 32 | 12–16 | 18–24 |
-| **Total by the run** | | **≈ 265** | **≈ 153–167** | **≈ 210–242** |
+| **Total by the run** | | **≈ 280** | **≈ 153–167** | **≈ 210–242** |
 
 What this means:
-- **At 8–10 h a week, the study path is about 1.6–1.7× the time available, and the full plan about 2.5×.** No reordering fixes that.
-- **Jan–Mar** (125 h) is about 19 h over at 8–10 h a week. With L3 from February it fits, with 6–14 h to spare; those go to the `analysis/` package on synthetic data (ST1–ST3, 13 h), which takes it out of May.
-- **April to mid-June** is then about 125 h against 79–103 h with L3: **25–45 h short**, almost all of it in May.
-- It closes only with **L4** (a helper for the analysis package, clips and rater sheets, up to 30 h) or **L10** (the smaller study, −28 h), plus L6 or L7 if their conditions hold.
-- **Without L3, the plan is about 100 h short**, and no combination of the other levers closes that. Then the study has to shrink further, or the test-set run moves past the THINK final report.
+- **At 8–10 h a week, the study path is about 1.7–1.8× the time available, and the full plan about 2.6×.** No reordering fixes that.
+- **Jan–Mar** (129 h) is about 23 h over at 8–10 h a week. With L3 from February it fits, with 2–10 h to spare; those go to the `analysis/` package on synthetic data (ST1–ST3), which takes part of it out of May.
+- **April to mid-June** is then about 140–150 h against 79–103 h with L3: **about 40–70 h short**, almost all of it in May.
+- It closes only if **L4** (a helper for the analysis package, clips and rater sheets, up to 30 h) **and L10** (the smaller study, −28 h) both happen, plus L6 or L7 if their conditions hold, and even then only at the upper end of capacity.
+- **Without L3, the plan is about 115–125 h short**, and no combination of the other levers closes that. Then the study has to shrink further, or the test-set run moves past the THINK final report.
 
 ### 7.2 Levers
 
 | Lever | Saves or adds (h) | Cost |
 |---|---|---|
 | **L1** Student A takes the packet decoder, `imuStream` and hub simulator ([04](04-fusion.md) S3.1–S3.3), plus the phone check and LED clock fit ([06](06-statistics.md) ST5–ST6) | −21 | Uses Student A's hours; these sit next to A's firmware and "clock sync" work anyway |
-| **L2** Keep the council prototypes in the repo (§13) | already assumed; losing them adds about 16 h on 04, and more on 02 and 05 | **Not done yet: needs the students' go-ahead before 31 December** (§13) |
+| **L2** Keep the council prototypes in the repo (§13) | would have saved about 16 h on 04, and more on 02, 05 and 06 | **Declined (D38).** The totals above already include the extra hours. |
 | **L3** Student B works 12–14 h a week from February to mid-June | +57 to +75 | School load |
 | **L4** Ask Prof. Zhang for a helper (a grad student or a lab member) for the analysis package, clips and rater sheets | up to −30 | Needs a person; add it to PLAN §6's questions |
 | **L5** Cut the refactor of the old 264-line monolith ([07](07-app.md) R1–R6). Build the lesson fresh in `src/app/` and the research page in `src/research/`. Leave the old views as they are until D. | −22 (already assumed in the study-path column) | The old code stays messy until D. [07](07-app.md)'s plan to refactor before the freeze is replaced. |
@@ -381,7 +382,7 @@ What this means:
 | **L9** Move the lesson (S7) to July and the test-set run to June | **Taken (D34)**; adds June's first half to the study path | The lesson isn't ready for the THINK final presentation |
 | **L10** The smaller study: H4 also becomes exploratory, so RQ3 is reported with CIs only | −28 (S4b 22, clips and rater logistics 6) | RQ3 has no confirmatory test. Decide by 15 March, before the OSF text, so it is not a deviation. |
 
-**Recommended:** L1, L2, L5 and L9 now. L3 from February. Ask about L4 in January. Keep L6, L7 and L10 as dated fallbacks (§7.3).
+**Recommended:** L1, L5 and L9 now. L3 from February. Ask about L4 in January. With L2 declined, plan for L10 unless L4 comes through; keep L6 and L7 as dated fallbacks (§7.3).
 
 ### 7.3 Triggers (check each date at the weekly meeting)
 
@@ -517,8 +518,8 @@ None of these are applied to PLAN.md yet. The students should decide each one be
 | Confirmatory, secondary and exploratory analyses as in D33? | Yes. Decide before the OSF text, so a later cut isn't a deviation. | §5, [06](06-statistics.md) §8.1 |
 | L3: 12–14 h a week from February to mid-June? | Yes, as far as school allows. Without it the plan is about 100 h short. | §7.1 |
 | The smaller study (L10: H4 exploratory) if the 15 March trigger fails? | Yes, decided by 15 March | §7.3 |
-| Keep the council prototypes (L2)? | Yes, before 31 December | §13 |
-| Levers (§7.2)? | L1, L2, L5 and L9 now; L3 from February; ask about L4 | §7 |
+| Keep the council prototypes (L2)? | **Decided: no** (D38) | §13 |
+| Levers (§7.2)? | L1, L5 and L9 now; L3 from February; ask about L4 | §7 |
 
 ---
 
@@ -533,5 +534,5 @@ None of these are applied to PLAN.md yet. The students should decide each one be
   - the feature DSP;
   - the statistics simulations and the matching test.
 
-  They live in session scratch space that will be cleared. The hour estimates for 02, 04 and 05 assume they are kept (lever L2).
-- **Not done, because it needs the students' go-ahead (red team B2):** before 31 December, copy `work-02-core/app/src/core`, `work-04-fusion/*.mjs`, `work-features/dsp.mjs`, `work-06-statistics/*.py`, the H1/H4 simulations and the S0 patch into a branch `council-prototypes`, or a `prototypes/` folder that the build excludes. Add a README that says what each piece was tested against. None of it contains participant data or images of people.
+  They lived in session scratch space that will be cleared.
+- **The students decided not to keep them (21 December, D38).** The hours in §7 now count 04 at about 80 h. Parts 02, 04, 05 and 06 still describe the prototypes' algorithms, test results and file names (`work-…`); read those as the design to build, not as code to copy.
